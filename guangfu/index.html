@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1.0" />
+<title>光伏电站全自动无人清扫巡检机器人 · 数字孪生 Demo</title>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div id="app">
+  <!-- 3D 视口 -->
+  <div id="viewport"></div>
+
+  <!-- 顶部标题 -->
+  <header class="top-bar">
+    <div class="brand">
+      <span class="logo">◆</span>
+      <span class="title">光伏电站全自动无人清扫巡检机器人 · 数字孪生平台</span>
+    </div>
+    <div class="cam-modes">
+      <button class="cam-btn active" data-cam="overview">俯视调度</button>
+      <button class="cam-btn" data-cam="follow">近景作业</button>
+      <button class="cam-btn" data-cam="fpv">车辆第一视角</button>
+    </div>
+    <div class="net-status">
+      <span class="dot online" id="netDot"></span>
+      <span id="netText">云端在线 · 大模型: 豆包</span>
+    </div>
+  </header>
+
+  <!-- 左侧操作面板 -->
+  <aside class="left-panel">
+    <h3>演示控制</h3>
+    <div class="btn-group">
+      <button id="btnStart" class="primary">▶ 开始演示</button>
+      <button id="btnPause">⏸ 暂停</button>
+      <button id="btnReplan">↻ 重新规划</button>
+    </div>
+
+    <h3>事件触发</h3>
+    <div class="btn-group">
+      <button id="btnAnimal" class="warn">🦊 活物闯入</button>
+      <button id="btnLowBat" class="warn">⚡ 低电量</button>
+      <button id="btnLowWater" class="warn">💧 低水量</button>
+      <button id="btnDirty" class="warn">🟫 重污区域</button>
+      <button id="btnOffline" class="warn">📡 模拟断网</button>
+    </div>
+
+    <h3>多车协同</h3>
+    <div class="btn-group">
+      <button id="btnAddCar">➕ 添加第二台车</button>
+      <button id="btnAddCar3">➕ 添加第三台车</button>
+    </div>
+
+    <h3>作业输出</h3>
+    <div class="btn-group">
+      <button id="btnReport" class="primary">📄 生成作业报告</button>
+    </div>
+
+    <h3>参数设置</h3>
+    <div class="btn-group">
+      <button id="btnSettings" class="primary">⚙ 场景参数配置</button>
+    </div>
+
+    <h3>路径策略</h3>
+    <div class="legend">
+      <div><span class="lg lg-yellow"></span>主作业路径 (S型/动态)</div>
+      <div><span class="lg lg-blue"></span>补给路线</div>
+      <div><span class="lg lg-green"></span>已行驶轨迹</div>
+      <div><span class="lg lg-red"></span>断点 / 禁行</div>
+    </div>
+
+    <h3>板状态图例</h3>
+    <div class="legend">
+      <div><span class="lg lg-dust"></span>未清扫 (积灰)</div>
+      <div><span class="lg lg-heavy"></span>重度污染</div>
+      <div><span class="lg lg-cleaning"></span>正在清扫</div>
+      <div><span class="lg lg-clean"></span>已清扫</div>
+    </div>
+
+    <h3>算法标签</h3>
+    <div class="algo-tags">
+      <span class="tag">CPP 覆盖路径</span>
+      <span class="tag">Boustrophedon S型</span>
+      <span class="tag">Frontier 补扫</span>
+      <span class="tag">Hybrid A*</span>
+      <span class="tag">D* Lite 重规划</span>
+      <span class="tag">能源约束 VRP</span>
+      <span class="tag">RTK + IMU + Vision</span>
+    </div>
+  </aside>
+
+  <!-- 右侧大屏 -->
+  <aside class="right-panel">
+    <h3>车辆状态</h3>
+    <div id="vehicleList" class="vehicle-list"></div>
+
+    <h3>作业进度</h3>
+    <div class="progress-row">
+      <div class="progress-bar"><div id="coverageBar" class="progress-fill"></div></div>
+      <span id="coverageText">0%</span>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi"><label>已清扫板数</label><b id="kpiCleaned">0</b></div>
+      <div class="kpi"><label>总板数</label><b id="kpiTotal">0</b></div>
+      <div class="kpi"><label>补给次数</label><b id="kpiSupply">0</b></div>
+      <div class="kpi"><label>异常事件</label><b id="kpiAlerts">0</b></div>
+    </div>
+
+    <h3>环境监测</h3>
+    <div class="env-grid">
+      <div><label>风速</label><b><span id="envWind">3.2</span> m/s</b></div>
+      <div><label>辐照度</label><b><span id="envIrr">820</span> W/㎡</b></div>
+      <div><label>环境温度</label><b><span id="envTemp">28</span> ℃</b></div>
+      <div><label>板面温度</label><b><span id="envPanel">42</span> ℃</b></div>
+    </div>
+
+    <h3>AI 调度模式</h3>
+    <div id="aiMode" class="ai-mode">
+      <div class="ai-row">
+        <span class="ai-dot online"></span>
+        <span>云端大模型 (豆包) · 智能调度中</span>
+      </div>
+      <div class="ai-row">
+        <span class="ai-dot online small"></span>
+        <span>车端小模型 (OpenClaw 蒸馏) · 待机</span>
+      </div>
+    </div>
+
+    <h3>事件日志</h3>
+    <div id="logBox" class="log-box"></div>
+  </aside>
+
+  <!-- 选中信息悬浮卡 -->
+  <div id="infoCard" class="info-card hidden"></div>
+
+  <!-- 报告弹窗 -->
+  <div id="reportModal" class="modal hidden">
+    <div class="modal-body">
+      <h2>📊 作业报告</h2>
+      <div id="reportContent"></div>
+      <button id="closeReport" class="primary">关闭</button>
+    </div>
+  </div>
+
+  <!-- 全屏告警条 -->
+  <div id="alertBanner" class="alert-banner hidden"></div>
+
+  <!-- 参数设置弹窗 -->
+  <div id="settingsModal" class="modal hidden">
+    <div class="modal-body settings-body">
+      <h2>⚙ 场景参数配置</h2>
+      <div class="settings-tabs">
+        <button class="stab active" data-tab="array">光伏阵列</button>
+        <button class="stab" data-tab="vehicle">车辆参数</button>
+        <button class="stab" data-tab="arm">机械臂</button>
+        <button class="stab" data-tab="brush">清洗刷</button>
+      </div>
+
+      <!-- 光伏阵列 -->
+      <div class="stab-content" id="tab-array">
+        <div class="srow"><label>区数</label><input type="range" id="s_zones" min="1" max="4" step="1" value="2"><b class="sv">2</b></div>
+        <div class="srow"><label>每区排数</label><input type="range" id="s_rowsPerZone" min="2" max="12" step="1" value="7"><b class="sv">7</b></div>
+        <div class="srow"><label>每排面板数</label><input type="range" id="s_panelsPerRow" min="2" max="12" step="1" value="8"><b class="sv">8</b></div>
+        <div class="srow"><label>面板宽度(m)</label><input type="range" id="s_panelWidth" min="0.8" max="3.0" step="0.05" value="1.65"><b class="sv">1.65</b></div>
+        <div class="srow"><label>面板高度(m)</label><input type="range" id="s_panelHeight" min="0.5" max="2.0" step="0.05" value="0.99"><b class="sv">0.99</b></div>
+        <div class="srow"><label>通道宽度(m)</label><input type="range" id="s_aisleWidth" min="1.5" max="4.0" step="0.1" value="2.4"><b class="sv">2.4</b></div>
+        <div class="srow"><label>倾斜角度(°)</label><input type="range" id="s_tiltDeg" min="10" max="45" step="1" value="25"><b class="sv">25</b></div>
+        <div class="srow"><label>区间距(m)</label><input type="range" id="s_zoneGap" min="2" max="10" step="0.5" value="4"><b class="sv">4</b></div>
+      </div>
+
+      <!-- 车辆参数 -->
+      <div class="stab-content hidden" id="tab-vehicle">
+        <div class="srow"><label>车身长度(m)</label><input type="range" id="s_vehLen" min="1.5" max="4.0" step="0.1" value="2.2"><b class="sv">2.2</b></div>
+        <div class="srow"><label>车身宽度(m)</label><input type="range" id="s_vehWid" min="1.0" max="3.0" step="0.1" value="1.4"><b class="sv">1.4</b></div>
+        <div class="srow"><label>车身高度(m)</label><input type="range" id="s_vehHgt" min="0.3" max="1.5" step="0.05" value="0.85"><b class="sv">0.85</b></div>
+        <div class="srow"><label>行驶速度(m/s)</label><input type="range" id="s_speed" min="1" max="10" step="0.5" value="4.5"><b class="sv">4.5</b></div>
+      </div>
+
+      <!-- 机械臂 -->
+      <div class="stab-content hidden" id="tab-arm">
+        <div class="srow"><label>工作半径(m)</label><input type="range" id="s_armRadius" min="1.0" max="3.0" step="0.1" value="1.8"><b class="sv">1.8</b></div>
+        <div class="srow"><label>底座旋转(°)</label><input type="range" id="s_armBase" min="-180" max="180" step="5" value="0"><b class="sv">0</b></div>
+        <div class="srow"><label>下臂角度(°)</label><input type="range" id="s_armSeg1" min="-30" max="90" step="1" value="30"><b class="sv">30</b></div>
+        <div class="srow"><label>上臂角度(°)</label><input type="range" id="s_armSeg2" min="-90" max="30" step="1" value="-45"><b class="sv">-45</b></div>
+        <div class="srow"><label>关节速度(°/s)</label><input type="range" id="s_armSpeed" min="1" max="30" step="1" value="10"><b class="sv">10</b></div>
+      </div>
+
+      <!-- 清洗刷 -->
+      <div class="stab-content hidden" id="tab-brush">
+        <div class="srow"><label>刷子直径(mm)</label><input type="range" id="s_brushDia" min="100" max="600" step="10" value="400"><b class="sv">400</b></div>
+        <div class="srow"><label>刷毛长度(mm)</label><input type="range" id="s_brushLen" min="50" max="300" step="10" value="150"><b class="sv">150</b></div>
+        <div class="srow"><label>最大转速(RPM)</label><input type="range" id="s_brushRPM" min="100" max="1000" step="50" value="600"><b class="sv">600</b></div>
+        <div class="srow"><label>工作压力(N)</label><input type="range" id="s_brushForce" min="3" max="25" step="1" value="10"><b class="sv">10</b></div>
+      </div>
+
+      <div class="settings-actions">
+        <button id="btnApplySettings" class="primary">✓ 应用并重建场景</button>
+        <button id="btnResetSettings">↺ 恢复默认值</button>
+        <button id="btnCloseSettings">关闭</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
